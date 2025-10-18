@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="pageTitle">Gra Snake w HTML</title>
+    <style>
+        body { background-color: #333; color: #eee; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+        h1 { margin-bottom: 10px; }
+        p { margin-top: 0; text-align: center; max-width: 400px; }
+        .button-container { display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: 10px; }
+        .game-button { border: none; color: white; padding: 10px 20px; text-align: center; font-size: 14px; margin: 5px; cursor: pointer; border-radius: 8px; transition: background-color 0.3s, opacity 0.3s; }
+        #startButton { background-color: #4CAF50; }
+        #pauseButton { background-color: #f44336; display: none; }
+        #optionsButton { background-color: #607D8B; }
+        #changelogButton { background-color: #ff9800; }
+        canvas { background-color: #000; border: 2px solid #4CAF50; display: block; }
+        .gamemode-selector { margin-bottom: 15px; padding: 10px; background-color: #2a2a2a; border-radius: 8px; border: 1px solid #444; }
+        .mode-button { background-color: #555; }
+        .mode-button.active-mode { background-color: #4CAF50; font-weight: bold; }
+        .mode-button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; }
+        .modal-content { background-color: #444; color: #eee; padding: 20px; border: 1px solid #888; border-radius: 10px; width: 90%; max-width: 500px; text-align: left; }
+        .modal-content h2 { text-align: center; margin-top: 0; }
+        .modal-content ul { list-style-type: disc; padding-left: 20px; }
+        .modal-content li { margin-bottom: 10px; }
+        .close-button { background-color: #f44336; display: block; margin: 20px auto 0 auto; }
+        .option-row { display: flex; justify-content: space-between; align-items: center; padding: 15px 5px; border-bottom: 1px solid #555; }
+        .option-row:last-child { border-bottom: none; }
+        .option-row span { font-size: 1.1em; }
+        .option-row .game-button { background-color: #222; color: #eee; border: 1px solid #555; }
+        .option-row .game-button:hover { background-color: #333; border-color: #777; }
+        .option-row .game-button.active-lang { background-color: #4CAF50; border-color: #4CAF50; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1 id="gameTitle">Klasyczny Snake</h1>
+    <p id="gameInstructions">Wybierz tryb gry i naciśnij Start!</p>
+    <div class="button-container">
+        <button id="changelogButton" class="game-button">Historia Zmian</button>
+        <button id="startButton" class="game-button">Start Gry</button>
+        <button id="pauseButton" class="game-button">Pauza</button>
+        <button id="optionsButton" class="game-button">Opcje</button>
+    </div>
+    <div class="gamemode-selector">
+        <button id="modeClassic" class="game-button mode-button">Classic</button>
+        <button id="modePortal" class="game-button mode-button">Portal Walls</button>
+    </div>
+    <div id="game-container">
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+    </div>
+    <div id="changelogModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h2 id="changelogTitle">Historia Zmian</h2>
+            <ul>
+                <li><b>Wersja 6.0:</b> Dodano wybór trybów gry (Classic / Portal Walls).</li>
+                <li><b>Wersja 5.0:</b> Panel opcji i system tłumaczeń.</li>
+                <li><b>Wersja 4.0:</b> Ustawienia dźwięku.</li>
+                <li><b>Wersja 3.0:</b> Ściany teleportujące węża.</li>
+                <li><b>Wersja 2.0:</b> Pauza, rekord i zwiększanie prędkości.</li>
+                <li><b>Wersja 1.0:</b> Podstawowa gra.</li>
+            </ul>
+            <button id="closeChangelogButton" class="game-button close-button">Zamknij</button>
+        </div>
+    </div>
+    <div id="optionsModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h2 id="optionsTitle">Opcje</h2>
+            <div class="option-row"><span id="soundOptionLabel">Dźwięk</span><button id="soundToggleInModal" class="game-button"></button></div>
+            <div class="option-row"><span id="languageOptionLabel">Język</span><div><button id="langPL" class="game-button">Polski</button><button id="langEN" class="game-button">English</button></div></div>
+            <button id="closeOptionsButton" class="game-button close-button">Zamknij</button>
+        </div>
+    </div>
+    <script>
+        // 1. POBIERANIE ELEMENTÓW
+        const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+        const startButton = document.getElementById('startButton'); const pauseButton = document.getElementById('pauseButton'); const optionsButton = document.getElementById('optionsButton');
+        const changelogButton = document.getElementById('changelogButton'); const changelogModal = document.getElementById('changelogModal'); const closeChangelogButton = document.getElementById('closeChangelogButton');
+        const optionsModal = document.getElementById('optionsModal'); const closeOptionsButton = document.getElementById('closeOptionsButton');
+        const soundToggleInModal = document.getElementById('soundToggleInModal'); const langPL = document.getElementById('langPL'); const langEN = document.getElementById('langEN');
+        const modeClassicBtn = document.getElementById('modeClassic'); const modePortalBtn = document.getElementById('modePortal');
+        
+        // 2. GŁÓWNE ZMIENNE GRY
+        const box = 20; const canvasSize = canvas.width / box; let snake, food, score, direction, game, gameSpeed; let highScore = parseInt(localStorage.getItem('snakeHighScore')) || 0; let isPaused = false; let pausedByModal = false;
+        let currentGameMode = 'portal';
+
+        // 3. USTAWIENIA I TŁUMACZENIA
+        let soundEnabled = localStorage.getItem('snakeSoundEnabled') !== 'false'; let currentLang = localStorage.getItem('snakeLang') || 'pl';
+        const translations = { 'pl': { pageTitle: 'Gra Snake w HTML', gameTitle: 'Klasyczny Snake', gameInstructions: 'Wybierz tryb gry i naciśnij Start!', startButton: 'Start Gry', pauseButton: 'Pauza', resumeButton: 'Wznów', optionsButton: 'Opcje', changelogButton: 'Historia Zmian', changelogTitle: 'Historia Zmian', closeButton: 'Zamknij', optionsTitle: 'Opcje', soundOptionLabel: 'Dźwięk', languageOptionLabel: 'Język', soundOn: 'WŁ', soundOff: 'WYŁ', newRecordAlert: 'NOWY REKORD! Twój wynik: ', gameOverAlert: 'KONIEC GRY! Twój wynik: ', highScoreLabel: '\nNajlepszy wynik: ', scoreLabel: 'Wynik: ', recordLabel: 'Rekord: ', pauseOverlay: 'PAUZA', modeClassic: 'Classic', modePortal: 'Portal Walls', instructionsClassic: 'Uderzenie w ścianę kończy grę!', instructionsPortal: 'Ściany teleportują Cię na drugą stronę!', }, 'en': { pageTitle: 'HTML Snake Game', gameTitle: 'Classic Snake', gameInstructions: 'Select a game mode and press Start!', startButton: 'Start Game', pauseButton: 'Pause', resumeButton: 'Resume', optionsButton: 'Options', changelogButton: 'Changelog', changelogTitle: 'Changelog', closeButton: 'Close', optionsTitle: 'Options', soundOptionLabel: 'Sound', languageOptionLabel: 'Language', soundOn: 'ON', soundOff: 'OFF', newRecordAlert: 'NEW HIGH SCORE! Your score: ', gameOverAlert: 'GAME OVER! Your score: ', highScoreLabel: '\nHigh Score: ', scoreLabel: 'Score: ', recordLabel: 'Record: ', pauseOverlay: 'PAUSED', modeClassic: 'Classic', modePortal: 'Portal Walls', instructionsClassic: 'Hitting a wall ends the game!', instructionsPortal: 'Walls will teleport you!', } };
+        const eatSound = new Audio('https://www.soundjay.com/buttons/sounds/button-3.mp3'); const gameOverSound = new Audio('https://www.soundjay.com/misc/sounds/fail-wha-wha-wha.mp3');
+
+        // 4. FUNKCJE GRY I USTAWIEŃ
+        function setGameMode(mode) { if (game) return; currentGameMode = mode; const instructions = document.getElementById('gameInstructions'); if (mode === 'classic') { modeClassicBtn.classList.add('active-mode'); modePortalBtn.classList.remove('active-mode'); instructions.textContent = translations[currentLang].instructionsClassic; } else { modePortalBtn.classList.add('active-mode'); modeClassicBtn.classList.remove('active-mode'); instructions.textContent = translations[currentLang].instructionsPortal; } }
+        function handleGameOver() { if (soundEnabled) gameOverSound.play(); clearInterval(game); game = null; modeClassicBtn.disabled = false; modePortalBtn.disabled = false; pauseButton.style.display = 'none'; startButton.style.display = 'inline-block'; if (score > highScore) { highScore = score; localStorage.setItem('snakeHighScore', highScore); alert(translations[currentLang].newRecordAlert + score); } else { alert(translations[currentLang].gameOverAlert + score + translations[currentLang].highScoreLabel + highScore); } resetGame(); draw(); }
+        function draw() { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height); for (let i = 0; i < snake.length; i++) { ctx.fillStyle = (i == 0) ? "green" : "lightgreen"; ctx.fillRect(snake[i].x, snake[i].y, box, box); } ctx.fillStyle = "#4CAF50"; ctx.fillRect(food.x, food.y, box, box); if (!direction && game === null || !game) { ctx.fillStyle = "white"; ctx.font = "20px Arial"; ctx.textAlign = "left"; ctx.fillText(translations[currentLang].scoreLabel + score, box, 1.6 * box); ctx.textAlign = "right"; ctx.fillText(translations[currentLang].recordLabel + highScore, canvas.width - box, 1.6 * box); if (!game) return; } let snakeX = snake[0].x; let snakeY = snake[0].y; if (direction) { if (direction == "LEFT") snakeX -= box; if (direction == "UP") snakeY -= box; if (direction == "RIGHT") snakeX += box; if (direction == "DOWN") snakeY += box; } if (currentGameMode === 'portal') { if (snakeX < 0) snakeX = canvas.width - box; if (snakeX >= canvas.width) snakeX = 0; if (snakeY < 0) snakeY = canvas.height - box; if (snakeY >= canvas.height) snakeY = 0; } else { if (snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height) { handleGameOver(); return; } } if (snakeX == food.x && snakeY == food.y) { if (soundEnabled) eatSound.play(); score++; food = { x: Math.floor(Math.random() * canvasSize) * box, y: Math.floor(Math.random() * canvasSize) * box }; if (score > 0 && score % 5 === 0) { clearInterval(game); gameSpeed = Math.floor(gameSpeed * 0.9); game = setInterval(draw, gameSpeed); } } else { if (direction) snake.pop(); } let newHead = { x: snakeX, y: snakeY }; function checkSelfCollision(head, array) { for (let i = 0; i < array.length; i++) { if (head.x == array[i].x && head.y == array[i].y) return true; } return false; } if (direction && checkSelfCollision(newHead, snake)) { handleGameOver(); return; } if (direction) snake.unshift(newHead); ctx.fillStyle = "white"; ctx.font = "20px Arial"; ctx.textAlign = "left"; ctx.fillText(translations[currentLang].scoreLabel + score, box, 1.6 * box); ctx.textAlign = "right"; ctx.fillText(translations[currentLang].recordLabel + highScore, canvas.width - box, 1.6 * box); }
+        function resetGame() { snake = [{ x: 10 * box, y: 10 * box }]; food = { x: Math.floor(Math.random() * canvasSize) * box, y: Math.floor(Math.random() * canvasSize) * box }; score = 0; direction = undefined; gameSpeed = 100; isPaused = false; }
+        function handleKeyPress(event) { if (event.key.toLowerCase() === 'p' && game) { togglePause(); } else { setDirection(event); } }
+        function setDirection(event) { if (!game || isPaused) return; if (event.keyCode == 37 && direction != "RIGHT") { direction = "LEFT"; } else if (event.keyCode == 38 && direction != "DOWN") { direction = "UP"; } else if (event.keyCode == 39 && direction != "LEFT") { direction = "RIGHT"; } else if (event.keyCode == 40 && direction != "UP") { direction = "DOWN"; } }
+        function togglePause() { isPaused = !isPaused; if (isPaused) { clearInterval(game); pauseButton.textContent = translations[currentLang].resumeButton; ctx.fillStyle = "rgba(0, 0, 0, 0.5)"; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "white"; ctx.font = "50px Arial"; ctx.textAlign = "center"; ctx.fillText(translations[currentLang].pauseOverlay, canvas.width / 2, canvas.height / 2); } else { game = setInterval(draw, gameSpeed); pauseButton.textContent = translations[currentLang].pauseButton; } }
+        function openModal(modal) { if (game && !isPaused) { togglePause(); pausedByModal = true; } modal.style.display = 'flex'; }
+        function closeModal(modal) { modal.style.display = 'none'; if (pausedByModal) { togglePause(); pausedByModal = false; } }
+        function updateSoundToggleText() { soundToggleInModal.textContent = soundEnabled ? translations[currentLang].soundOn : translations[currentLang].soundOff; }
+        function toggleSound() { soundEnabled = !soundEnabled; localStorage.setItem('snakeSoundEnabled', soundEnabled); updateSoundToggleText(); }
+        function applyLanguage() { const lang = translations[currentLang]; document.getElementById('pageTitle').textContent = lang.pageTitle; document.getElementById('gameTitle').textContent = lang.gameTitle; document.getElementById('gameInstructions').textContent = (game) ? (currentGameMode === 'classic' ? lang.instructionsClassic : lang.instructionsPortal) : 'Wybierz tryb gry i naciśnij Start!'; document.getElementById('startButton').textContent = lang.startButton; document.getElementById('pauseButton').textContent = isPaused ? lang.resumeButton : lang.pauseButton; document.getElementById('optionsButton').textContent = lang.optionsButton; document.getElementById('changelogButton').textContent = lang.changelogButton; document.getElementById('changelogTitle').textContent = lang.changelogTitle; document.getElementById('closeChangelogButton').textContent = lang.closeButton; document.getElementById('optionsTitle').textContent = lang.optionsTitle; document.getElementById('soundOptionLabel').textContent = lang.soundOptionLabel; document.getElementById('languageOptionLabel').textContent = lang.languageOptionLabel; document.getElementById('closeOptionsButton').textContent = lang.closeButton; document.getElementById('modeClassic').textContent = lang.modeClassic; document.getElementById('modePortal').textContent = lang.modePortal; updateSoundToggleText(); draw(); }
+        function setLanguage(lang) { currentLang = lang; localStorage.setItem('snakeLang', lang); if (lang === 'pl') { langPL.classList.add('active-lang'); langEN.classList.remove('active-lang'); } else { langEN.classList.add('active-lang'); langPL.classList.remove('active-lang'); } applyLanguage(); }
+        
+        function startGame() { if (game) return; modeClassicBtn.disabled = true; modePortalBtn.disabled = true; resetGame(); game = setInterval(draw, gameSpeed); startButton.style.display = 'none'; pauseButton.style.display = 'inline-block'; }
+
+        // 5. OBSŁUGA ZDARZEŃ
+        startButton.addEventListener('click', startGame);
+        pauseButton.addEventListener('click', togglePause);
+        modeClassicBtn.addEventListener('click', () => setGameMode('classic'));
+        modePortalBtn.addEventListener('click', () => setGameMode('portal'));
+        optionsButton.addEventListener('click', () => openModal(optionsModal));
+        closeOptionsButton.addEventListener('click', () => closeModal(optionsModal));
+        optionsModal.addEventListener('click', (e) => { if (e.target === optionsModal) closeModal(optionsModal); });
+        // --- PRZYWRÓCONA OBSŁUGA CHANGELOGA ---
+        changelogButton.addEventListener('click', () => openModal(changelogModal));
+        closeChangelogButton.addEventListener('click', () => closeModal(changelogModal));
+        changelogModal.addEventListener('click', (e) => { if (e.target === changelogModal) closeModal(changelogModal); });
+        // -----------------------------------------
+        soundToggleInModal.addEventListener('click', toggleSound);
+        langPL.addEventListener('click', () => setLanguage('pl'));
+        langEN.addEventListener('click', () => setLanguage('en'));
+        document.addEventListener('keydown', handleKeyPress);
+
+        // 6. INICJALIZACJA PRZY STARCIE
+        setLanguage(currentLang);
+        setGameMode(currentGameMode);
+        resetGame();
+        draw();
+    </script>
+</body>
+</html>
